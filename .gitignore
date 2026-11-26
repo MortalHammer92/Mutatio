@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Fabrication (refaite par scripts/construire.py ou GitHub Actions)
+build/
+dist/
+*.spec
+
+# Moteurs téléchargés par scripts/telecharger_outils (trop lourds pour Git)
+outils/
+
+# Fichiers temporaires de conversion
+*.partiel
+*.nouveau/
+*.ancien/
+
+# Systèmes et éditeurs
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log
+
+# Script personnel d'envoi (reste sur ce PC)
+envoyer_sur_github.bat

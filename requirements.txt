@@ -1,0 +1,6 @@
+# Windows : moteur Edge WebView2 · macOS : WebKit (Cocoa) · Linux : Qt WebEngine (embarqué)
+pywebview>=5.3; sys_platform != "linux"
+pywebview[qt]>=5.3; sys_platform == "linux"
+Pillow>=11.0
+pillow-heif>=0.18
+pypdfium2>=4.30

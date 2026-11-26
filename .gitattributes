@@ -1,0 +1,7 @@
+# Fins de ligne : Windows pour les scripts Windows, Unix pour les scripts Mac/Linux
+* text=auto
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+*.png binary
+*.ico binary

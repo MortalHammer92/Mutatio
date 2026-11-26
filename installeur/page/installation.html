@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Installation</title>
+<style>
+:root { --fond: #111318; --surface: #181B22; --surface2: #20232E; --trait: #2B2F3E; --texte: #F3F4F8; --discret: #A9AEC0;
+        --accent: #8D98FF; --sur-accent: #11131A; --ok: #6FE0A6; --ok-doux: #173326; --erreur: #FF9C8F;
+        color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--fond); color: var(--texte); font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+       font-size: 14px; display: flex; flex-direction: column; padding: 26px 30px; overflow: hidden; }
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.langues { display: flex; gap: 4px; justify-content: flex-end; }
+.langue { height: 28px; padding: 0 9px; border: 1px solid var(--trait); border-radius: 8px; background: transparent; color: var(--discret); font-size: 12px; font-weight: 600; }
+.langue.active { background: var(--surface2); color: var(--texte); border-color: var(--accent); }
+.entete { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+.entete img { width: 64px; height: 64px; }
+h1 { margin: 0; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.version { color: var(--discret); font-size: 12px; margin-top: 2px; }
+.texte { color: var(--discret); line-height: 1.55; margin: 20px 0 0; white-space: pre-line; }
+.points { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.points li { display: flex; gap: 10px; align-items: center; }
+.points svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: var(--ok); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ressort { flex: 1; }
+.progression { height: 8px; background: var(--surface2); border-radius: 999px; overflow: hidden; margin-top: 22px; }
+.progression div { height: 8px; width: 0; background: var(--accent); border-radius: 999px; transition: width .2s; }
+.boutons { display: flex; justify-content: flex-end; gap: 10px; }
+.bouton { height: 44px; padding: 0 20px; border-radius: 11px; font-size: 14px; font-weight: 600; border: 1px solid var(--trait); background: var(--surface2); color: var(--texte); }
+.bouton.principal { border: 0; background: var(--accent); color: var(--sur-accent); }
+.bouton.principal:hover { filter: brightness(1.08); }
+.succes h1 { color: var(--ok); }
+.erreur h1 { color: var(--erreur); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="langues" id="langues"></div>
+
+  <div class="entete">
+    <img src="logo.png" alt="">
+    <div>
+      <h1 id="titre"></h1>
+      <div class="version" id="version"></div>
+    </div>
+  </div>
+
+  <!-- Accueil -->
+  <section id="accueil">
+    <ul class="points">
+      <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-t="Fonctionne sans internet : rien ne quitte l'ordinateur">Fonctionne sans internet : rien ne quitte l'ordinateur</span></li>
+      <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-t="Un raccourci est créé sur le Bureau et dans le menu Démarrer">Un raccourci est créé sur le Bureau et dans le menu Démarrer</span></li>
+      <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-t="Pas besoin d'être administrateur">Pas besoin d'être administrateur</span></li>
+    </ul>
+  </section>
+
+  <!-- Pendant l'installation -->
+  <section id="en-cours" hidden>
+    <p class="texte" data-t="Installation en cours… cela prend quelques secondes.">Installation en cours… cela prend quelques secondes.</p>
+    <div class="progression"><div id="barre"></div></div>
+  </section>
+
+  <!-- Terminé -->
+  <section id="fini" hidden>
+    <p class="texte" id="texte-fini"></p>
+  </section>
+
+  <!-- Erreur -->
+  <section id="probleme" hidden>
+    <p class="texte" id="texte-erreur"></p>
+  </section>
+
+  <div class="ressort"></div>
+  <div class="boutons" id="boutons"></div>
+
+<script src="langues.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let api = null, infos = null, langue = "fr", etape = "accueil", erreur = null;
+
+function t(texte, v) {
+  const traduit = langue === "fr" ? texte : ((window.TRADUCTIONS[texte] || {})[langue] || texte);
+  return traduit.replace(/\{(\w+)\}/g, (tout, nom) => (v && nom in v ? v[nom] : tout));
+}
+function bouton(texte, action, principal) {
+  const b = document.createElement("button");
+  b.className = "bouton" + (principal ? " principal" : "");
+  b.textContent = texte;
+  b.addEventListener("click", action);
+  return b;
+}
+
+function afficher() {
+  document.documentElement.lang = langue;
+  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+  $("langues").innerHTML = "";
+  for (const [code, nom] of Object.entries(infos.langues)) {
+    const b = document.createElement("button");
+    b.className = "langue" + (code === langue ? " active" : "");
+    b.textContent = nom;
+    b.disabled = etape === "en_cours";
+    b.addEventListener("click", async () => { langue = await api.choisir_langue(code); afficher(); });
+    $("langues").appendChild(b);
+  }
+  $("version").textContent = t("Version {v}", { v: infos.version });
+  document.body.className = etape === "fini" ? "succes" : etape === "erreur" ? "erreur" : "";
+  for (const id of ["accueil", "en-cours", "fini", "probleme"]) $(id).hidden = true;
+  const boutons = $("boutons");
+  boutons.innerHTML = "";
+
+  if (etape === "accueil") {
+    $("titre").textContent = infos.deja ? t("Mettre à jour {nom}", { nom: infos.nom }) : t("Installer {nom}", { nom: infos.nom });
+    $("accueil").hidden = false;
+    boutons.append(bouton(t("Annuler"), () => api.fermer()),
+                   bouton(infos.deja ? t("Mettre à jour") : t("Installer"), lancer, true));
+  } else if (etape === "en_cours") {
+    $("titre").textContent = t("Installation de {nom}", { nom: infos.nom });
+    $("en-cours").hidden = false;
+  } else if (etape === "fini") {
+    $("titre").textContent = "✓ " + t("{nom} est installé", { nom: infos.nom });
+    $("texte-fini").textContent = t("Pour l'ouvrir plus tard, double-clique sur l'icône {nom} du Bureau.", { nom: infos.nom })
+      + "\n\n" + t("Ce fichier d'installation peut maintenant être supprimé.");
+    $("fini").hidden = false;
+    boutons.append(bouton(t("Fermer"), () => api.fermer()), bouton(t("Ouvrir {nom}", { nom: infos.nom }), () => api.ouvrir(), true));
+  } else {
+    $("titre").textContent = t("L'installation n'a pas pu se faire");
+    $("texte-erreur").textContent = erreur === "ouvert"
+      ? t("{nom} est sans doute encore ouvert. Ferme-le, puis réessaie.", { nom: infos.nom })
+      : erreur;
+    $("probleme").hidden = false;
+    boutons.append(bouton(t("Fermer"), () => api.fermer()), bouton(t("Réessayer"), lancer, true));
+  }
+}
+
+async function lancer() {
+  await api.installer();
+  etape = "en_cours";
+  afficher();
+  const minuteur = setInterval(async () => {
+    const e = await api.etat();
+    $("barre").style.width = e.pct + "%";
+    if (e.etape === "fini" || e.etape === "erreur") {
+      clearInterval(minuteur);
+      etape = e.etape;
+      erreur = e.erreur;
+      afficher();
+    }
+  }, 200);
+}
+
+async function demarrer(source) {
+  if (api) return;
+  api = source;
+  infos = await api.infos();
+  langue = infos.langue;
+  afficher();
+}
+
+// Démo dans un simple navigateur (pour regarder la page sans l'installeur)
+function demo() {
+  let pct = 0;
+  let langueDemo = "fr";
+  return {
+    infos: async () => ({ nom: "Mutatio", version: "1.0.0", deja: false, langue: langueDemo,
+                          langues: { fr: "Français", en: "English", es: "Español", de: "Deutsch", it: "Italiano" } }),
+    choisir_langue: async (c) => (langueDemo = c),
+    installer: async () => { pct = 0; return true; },
+    etat: async () => { pct = Math.min(100, pct + 10); return { etape: pct >= 100 ? "fini" : "en_cours", pct, erreur: null }; },
+    ouvrir: async () => {}, fermer: async () => {},
+  };
+}
+
+window.addEventListener("pywebviewready", () => demarrer(window.pywebview.api));
+if (window.pywebview && window.pywebview.api) demarrer(window.pywebview.api);
+setTimeout(() => { if (!api && !(window.pywebview && window.pywebview.api)) demarrer(demo()); }, 600);
+</script>
+</body>
+</html>
