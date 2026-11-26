@@ -91,10 +91,10 @@ def size_kb(folder: Path) -> int:
 def create_shortcut(link: Path, target: Path) -> None:
     """A .lnk shortcut, created with the tool built into Windows (WScript.Shell)."""
     link.parent.mkdir(parents=True, exist_ok=True)
-    script = ("$r = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LIEN_MUTATIO);"
-              "$r.TargetPath = $env:CIBLE_MUTATIO;"
-              "$r.WorkingDirectory = Split-Path $env:CIBLE_MUTATIO;"
-              "$r.IconLocation = $env:CIBLE_MUTATIO + ',0';"
+    script = ("$r = (New-Object -ComObject WScript.Shell).CreateShortcut($env:MUTATIO_LINK);"
+              "$r.TargetPath = $env:MUTATIO_TARGET;"
+              "$r.WorkingDirectory = Split-Path $env:MUTATIO_TARGET;"
+              "$r.IconLocation = $env:MUTATIO_TARGET + ',0';"
               f"$r.Description = '{APP_NAME}';"
               "$r.Save()")
     env = dict(os.environ, MUTATIO_LINK=str(link), MUTATIO_TARGET=str(target))

@@ -4,6 +4,7 @@ import zipfile
 
 import pytest
 
+from mutatio import install
 from mutatio.install import unpack, clean_converted_folder
 
 
@@ -50,3 +51,17 @@ def test_full_converted_folder_only_if_accepted(tmp_path):
     assert (folder / "Images" / "photo.webp").exists()
     assert clean_converted_folder(folder, lambda d: True)
     assert not folder.exists()
+
+
+def test_shortcut_script_reads_the_variables_it_is_given(monkeypatch, tmp_path):
+    """The PowerShell script must use the same environment variable names as the Python side."""
+    import re
+    seen = {}
+
+    def fake_run(command, env, **kwargs):
+        seen["script"], seen["env"] = command[-1], env
+
+    monkeypatch.setattr(install.subprocess, "run", fake_run)
+    install.create_shortcut(tmp_path / "Mutatio.lnk", tmp_path / "Mutatio.exe")
+    used = set(re.findall(r"\$env:(\w+)", seen["script"]))
+    assert used and used <= set(seen["env"]), used - set(seen["env"])
