@@ -1,119 +1,149 @@
-"""L'API appelée par l'interface, testée sans fenêtre."""
+"""The API called by the interface, tested without a window."""
 
 import json
 import time
 
 from PIL import Image
 
-from mutatio import NOM_APPLI
+from mutatio import APP_NAME
 from mutatio.api import Api
 
 
-def attendre(api, limite=30):
-    debut = time.time()
-    while api.etat()["occupe"] and time.time() - debut < limite:
+def wait(api, limit=30):
+    start = time.time()
+    while api.state()["busy"] and time.time() - start < limit:
         time.sleep(0.05)
-    return api.etat()["fichiers"]
+    return api.state()["files"]
 
 
-def nouvelle_api(tmp_path):
-    return Api(base=tmp_path / "Telechargements", dossier_config=tmp_path / "config")
+def new_api(tmp_path):
+    return Api(base=tmp_path / "Telechargements", config_folder=tmp_path / "config")
 
 
-def image(tmp_path, nom="photo.png"):
-    chemin = tmp_path / nom
-    Image.new("RGB", (64, 48), "purple").save(chemin)
-    return chemin
+def image(tmp_path, name="photo.png"):
+    path = tmp_path / name
+    Image.new("RGB", (64, 48), "purple").save(path)
+    return path
 
 
-def test_infos(tmp_path):
-    infos = nouvelle_api(tmp_path).infos()
-    assert infos["nom"] == NOM_APPLI and infos["nb_formats"] > 70
-    assert {f["id"] for f in infos["familles"]} >= {"image", "audio", "video", "document"}
-    json.dumps(infos)  # tout doit passer vers JavaScript
+def test_info(tmp_path):
+    info = new_api(tmp_path).info()
+    assert info["name"] == APP_NAME and info["format_count"] > 70
+    assert {f["id"] for f in info["families"]} >= {"image", "audio", "video", "document"}
+    json.dumps(info)  # everything must be sendable to JavaScript
 
 
-def test_file_complete(tmp_path):
-    api = nouvelle_api(tmp_path)
-    inconnu = tmp_path / "plan.xyz"
-    inconnu.write_text("?")
-    ajoutes = api.ajouter([str(image(tmp_path)), str(inconnu), str(tmp_path / "absent.png")])
-    assert [f["statut"] for f in ajoutes] == ["attente", "non_pris"]
-    assert ajoutes[0]["cible"] == "webp" and ajoutes[0]["dossier"] == "Images"
-    assert api.ajouter([str(tmp_path / "photo.png")]) == []  # pas de doublon
+def test_full_queue(tmp_path):
+    api = new_api(tmp_path)
+    unknown = tmp_path / "plan.xyz"
+    unknown.write_text("?")
+    added = api.add([str(image(tmp_path)), str(unknown), str(tmp_path / "absent.png")])
+    assert [f["status"] for f in added] == ["waiting", "unsupported"]
+    assert added[0]["target"] == "webp" and added[0]["folder"] == "Images"
+    assert api.add([str(tmp_path / "photo.png")]) == []  # no duplicate
 
-    api.definir_cible("image", "jpg")
-    assert api.convertir({"qualite": 70}) == 1
-    fichiers = attendre(api)
-    assert fichiers[0]["statut"] == "termine" and fichiers[0]["sortie"].endswith("photo.jpg")
-    assert fichiers[1]["statut"] == "non_pris"
-    json.dumps(fichiers)
-
-
-def test_un_dossier_entier(tmp_path):
-    dossier = tmp_path / "vrac"
-    (dossier / "sous").mkdir(parents=True)
-    image(dossier, "a.png")
-    image(dossier / "sous", "b.png")
-    assert len(nouvelle_api(tmp_path).ajouter([str(dossier)])) == 2
+    api.set_target("image", "jpg")
+    assert api.convert({"quality": 70}) == 1
+    files = wait(api)
+    assert files[0]["status"] == "done" and files[0]["output"].endswith("photo.jpg")
+    assert files[1]["status"] == "unsupported"
+    json.dumps(files)
 
 
-def test_erreur_n_arrete_pas_la_file(tmp_path):
-    api = nouvelle_api(tmp_path)
-    abime = tmp_path / "abime.png"
-    abime.write_bytes(b"rien")
-    api.ajouter([str(abime), str(image(tmp_path))])
-    api.convertir()
-    fichiers = attendre(api)
-    assert [f["statut"] for f in fichiers] == ["erreur", "termine"]
-    assert fichiers[0]["erreur"]
+def test_whole_folder(tmp_path):
+    folder = tmp_path / "vrac"
+    (folder / "sous").mkdir(parents=True)
+    image(folder, "a.png")
+    image(folder / "sous", "b.png")
+    assert len(new_api(tmp_path).add([str(folder)])) == 2
 
 
-def test_reglages_memorises(tmp_path):
-    api = nouvelle_api(tmp_path)
-    api.sauver_reglages({"theme": "clair", "qualite": 90, "pirate": 1})
-    api.definir_cible("audio", "flac")
-    relu = nouvelle_api(tmp_path).lire_reglages()
-    assert relu["theme"] == "clair" and relu["qualite"] == 90 and "pirate" not in relu
-    assert relu["cibles"]["audio"] == "flac"
+def test_error_does_not_stop_queue(tmp_path):
+    api = new_api(tmp_path)
+    damaged = tmp_path / "abime.png"
+    damaged.write_bytes(b"rien")
+    api.add([str(damaged), str(image(tmp_path))])
+    api.convert()
+    files = wait(api)
+    assert [f["status"] for f in files] == ["error", "done"]
+    assert files[0]["error"]
 
 
-def test_cible_fichier_et_retrait(tmp_path):
-    api = nouvelle_api(tmp_path)
-    f = api.ajouter([str(image(tmp_path))])[0]
-    assert api.definir_cible_fichier(f["id"], "pdf")["dossier"] == "Documents"
-    assert api.definir_cible_fichier(f["id"], "mp3")["cible"] == "pdf"  # refusé, inchangé
-    assert api.retirer(f["id"]) and api.etat()["fichiers"] == []
+def test_failed_file_can_be_retried(tmp_path):
+    api = new_api(tmp_path)
+    source = tmp_path / "later.png"
+    source.write_bytes(b"not yet an image")
+    api.add([str(source)])
+    api.convert()
+    assert wait(api)[0]["status"] == "error"
+    from PIL import Image
+    Image.new("RGB", (10, 10)).save(source, format="PNG")  # the file is fixed: converting again works
+    api.convert()
+    assert wait(api)[0]["status"] == "done"
 
 
-def test_assembler_pdf(tmp_path):
-    api = nouvelle_api(tmp_path)
-    api.ajouter([str(image(tmp_path, "p1.png")), str(image(tmp_path, "p2.png"))])
-    resultat = api.assembler_pdf()
-    assert resultat["ok"] and resultat["sortie"].endswith(".pdf")
+def test_settings_remembered(tmp_path):
+    api = new_api(tmp_path)
+    api.save_settings({"theme": "light", "quality": 90, "pirate": 1})
+    api.set_target("audio", "flac")
+    reread = new_api(tmp_path).read_settings()
+    assert reread["theme"] == "light" and reread["quality"] == 90 and "pirate" not in reread
+    assert reread["targets"]["audio"] == "flac"
 
 
-def test_bouton_tous(tmp_path):
-    api = nouvelle_api(tmp_path)
-    son = tmp_path / "note.csv"
-    son.write_text("a,b\n1,2\n", encoding="utf-8")
-    api.ajouter([str(image(tmp_path)), str(son)])
-    fichiers = api.definir_cible_tous("pdf")
-    assert [f["cible"] for f in fichiers] == ["pdf", "json"]  # le CSV ne peut pas devenir PDF : inchangé
+def test_file_target_and_removal(tmp_path):
+    api = new_api(tmp_path)
+    f = api.add([str(image(tmp_path))])[0]
+    assert api.set_file_target(f["id"], "pdf")["folder"] == "Documents"
+    assert api.set_file_target(f["id"], "mp3")["target"] == "pdf"  # refused, unchanged
+    assert api.remove(f["id"]) and api.state()["files"] == []
 
 
-def test_ouvrir_dossier_apres_conversion(tmp_path):
-    api = nouvelle_api(tmp_path)
-    ouverts = []
-    api._ouvrir = lambda dossier: ouverts.append(dossier) or True
-    api.ajouter([str(image(tmp_path, "a.png")), str(image(tmp_path, "b.png"))])
-    api.convertir({"ouvrir_auto": False})
-    attendre(api)
-    assert ouverts == []
-    assert api.ouvrir_resultats() and ouverts[-1].name == "Images"
+def test_combine_pdf(tmp_path):
+    api = new_api(tmp_path)
+    api.add([str(image(tmp_path, "p1.png")), str(image(tmp_path, "p2.png"))])
+    result = api.combine_pdf()
+    assert result["ok"] and result["output"].endswith(".pdf")
 
-    api.ajouter([str(image(tmp_path, "c.png"))])
-    api.definir_cible("image", "pdf")
-    api.convertir({"ouvrir_auto": True})
-    attendre(api)
-    assert ouverts[-1].name == "Documents" and api.lire_reglages()["ouvrir_auto"] is True
+
+def test_all_button(tmp_path):
+    api = new_api(tmp_path)
+    sound = tmp_path / "note.csv"
+    sound.write_text("a,b\n1,2\n", encoding="utf-8")
+    api.add([str(image(tmp_path)), str(sound)])
+    files = api.set_target_all("pdf")
+    assert [f["target"] for f in files] == ["pdf", "xlsx"]  # a CSV cannot become a PDF: left unchanged
+
+
+def test_open_folder_after_conversion(tmp_path):
+    api = new_api(tmp_path)
+    opened = []
+    api._open = lambda folder: opened.append(folder) or True
+    api.add([str(image(tmp_path, "a.png")), str(image(tmp_path, "b.png"))])
+    api.convert({"auto_open": False})
+    wait(api)
+    assert opened == []
+    assert api.open_results() and opened[-1].name == "Images"
+
+    api.add([str(image(tmp_path, "c.png"))])
+    api.set_target("image", "pdf")
+    api.convert({"auto_open": True})
+    wait(api)
+    assert opened[-1].name == "Documents" and api.read_settings()["auto_open"] is True
+
+
+def test_settings_from_version_1_are_kept(tmp_path):
+    config = tmp_path / "cfg"
+    config.mkdir()
+    (config / "reglages.json").write_text(json.dumps({
+        "theme": "clair", "langue": "fr", "taille_texte": 1.15, "qualite": 90, "largeur_max": 1920,
+        "retirer_meta": False, "ouvrir_auto": True, "cibles": {"image": "png", "donnees": "xlsx"}}), encoding="utf-8")
+    settings = Api(base=tmp_path / "dl", config_folder=config).read_settings()
+    assert settings["theme"] == "light" and settings["language"] == "fr" and settings["text_size"] == 1.15
+    assert settings["quality"] == 90 and settings["max_width"] == 1920 and settings["strip_metadata"] is False
+    assert settings["auto_open"] is True and settings["targets"] == {"image": "png", "data": "xlsx"}
+
+
+def test_readable_size():
+    from mutatio.api import _readable_size
+    assert _readable_size(500) == "500 o" and _readable_size(1536) == "1,5 Ko"  # tests run in French

@@ -1,4 +1,4 @@
-"""Point d'entrée : ouvre la fenêtre de l'appli."""
+"""Entry point: opens the app window."""
 
 from __future__ import annotations
 
@@ -8,52 +8,52 @@ from pathlib import Path
 
 import webview
 
-from mutatio import NOM_APPLI
+from mutatio import APP_NAME
 from mutatio.api import Api
-from mutatio.dossiers import dossier_appli
-from mutatio.installation import desinstaller_si_demande
+from mutatio.folders import app_folder
+from mutatio.install import uninstall_if_requested
 
 
-def dossier_web() -> Path:
+def web_folder() -> Path:
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
     return base / "mutatio" / "web"
 
 
-def brancher_glisser_deposer(fenetre, api: Api) -> None:
-    """Récupère les vrais chemins des fichiers déposés (le navigateur seul ne les donne pas)."""
+def bind_drag_and_drop(window, api: Api) -> None:
+    """Gets the real paths of dropped files (a browser alone does not give them)."""
     try:
         from webview.dom import DOMEventHandler
-    except ImportError:  # pywebview trop ancien : le bouton « Choisir des fichiers » reste disponible
+    except ImportError:  # pywebview too old: the "Choose files" button still works
         return
 
-    def deposes(evenement):
-        fichiers = (evenement.get("dataTransfer") or {}).get("files") or []
-        chemins = [f.get("pywebviewFullPath") for f in fichiers if f.get("pywebviewFullPath")]
-        ajoutes = api.ajouter(chemins)
-        fenetre.evaluate_js(f"window.app && window.app.recus({json.dumps(ajoutes)})")
+    def dropped(event):
+        files = (event.get("dataTransfer") or {}).get("files") or []
+        paths = [f.get("pywebviewFullPath") for f in files if f.get("pywebviewFullPath")]
+        added = api.add(paths)
+        window.evaluate_js(f"window.app && window.app.received({json.dumps(added)})")
 
-    def rien(_evenement):
+    def nothing(_event):
         pass
 
-    document = fenetre.dom.document
-    document.events.dragenter += DOMEventHandler(rien, True, True)
-    document.events.dragover += DOMEventHandler(rien, True, True)
-    document.events.drop += DOMEventHandler(deposes, True, True)
+    document = window.dom.document
+    document.events.dragenter += DOMEventHandler(nothing, True, True)
+    document.events.dragover += DOMEventHandler(nothing, True, True)
+    document.events.drop += DOMEventHandler(dropped, True, True)
 
 
 def main() -> None:
-    api = Api()  # lit les réglages, dont la langue
-    if desinstaller_si_demande():  # lancé par Paramètres > Applications > Désinstaller
+    api = Api()  # reads the settings, including the language
+    if uninstall_if_requested():  # started by Settings > Apps > Uninstall
         return
-    dossier_appli()  # crée Téléchargements/<Appli> dès le premier lancement
-    fenetre = webview.create_window(
-        NOM_APPLI, str(dossier_web() / "index.html"), js_api=api,
+    app_folder()  # creates Downloads/<App> on first launch
+    window = webview.create_window(
+        APP_NAME, str(web_folder() / "index.html"), js_api=api,
         width=1120, height=760, min_size=(920, 640),
-        background_color="#111318" if api.lire_reglages().get("theme") != "clair" else "#F4F4F7",
+        background_color="#111318" if api.read_settings().get("theme") != "light" else "#F4F4F7",
     )
-    api._fenetre = fenetre
-    fenetre.events.loaded += lambda: brancher_glisser_deposer(fenetre, api)
-    # Linux : Qt WebEngine est livré avec l'appli, donc rien à installer à part
+    api._window = window
+    window.events.loaded += lambda: bind_drag_and_drop(window, api)
+    # Linux: Qt WebEngine ships with the app, so nothing else to install
     gui = "qt" if sys.platform.startswith("linux") else None
     webview.start(gui=gui, debug="--debug" in sys.argv)
 

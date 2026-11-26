@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="https://mortalhammer92.github.io/Mutatio/"><b>Try it online</b></a> ·
   <a href="../../releases/latest">Download</a> ·
   <a href="#install">Install</a> ·
   <a href="#supported-formats">Formats</a> ·
@@ -36,6 +37,10 @@ Drop any file — a photo, a song, a video, a Word document, a PDF — pick the 
 and the result lands in a tidy folder. **Nothing is ever uploaded**: every conversion happens
 on your computer.
 
+**Try it without installing anything: [mortalhammer92.github.io/Mutatio](https://mortalhammer92.github.io/Mutatio/)**. The online version
+is the same app running in your browser — your files never leave it, but converting is slower than
+in the desktop app.
+
 <p align="center"><img src="docs/screenshot.png" width="860" alt="Mutatio window: drop zone, conversion queue and format picker"></p>
 
 ## Why
@@ -48,7 +53,7 @@ Mutatio does the same job **without the internet**, in one simple window.
 
 - **100% offline.** Your files never leave your computer. No tracking, no telemetry.
 - **No ads, no account, no limits.** Convert as many files as you like, as big as you like.
-- **Universal.** 81 formats in one app, detected automatically.
+- **Universal.** 147 formats in one app, detected automatically.
 - **Tidy by default.** Results are sorted into `Downloads/Mutatio/Images`, `Documents`,
   `Videos`, `Audio` and `Other`. Folders are recreated if you delete them, and existing files
   are never overwritten (`photo.webp`, `photo (2).webp`…).
@@ -60,8 +65,11 @@ Mutatio does the same job **without the internet**, in one simple window.
 - **"All" button** — send every file in the queue to the same format in one click.
 - **Quality slider** and **maximum width** for images and videos (great for email or the web).
 - **Privacy** — removes GPS location and camera data (EXIF) from photos.
-- **PDF tools** — documents to PDF, PDF to images (one per page) or to text,
-  and **several images combined into a single PDF** (perfect for scanned pages).
+- **PDF tools** — documents to PDF, **PDF to editable Word** (text, tables and pictures rebuilt),
+  PDF to images (one per page), SVG or text, and **several images combined into a single PDF**
+  (perfect for scanned pages).
+- **Video extras** — grab a still frame, extract the subtitles stored in a video, keep only the sound.
+- **Spreadsheets and data** — CSV, Excel, LibreOffice Calc, JSON, XML, YAML and TOML, in every direction.
 - **Open the folder automatically** when the conversion is done.
 - **Dark and light themes**, **5 languages** detected automatically.
 - **Real installer** — desktop shortcut, Start menu, and clean uninstall from Windows Settings.
@@ -70,17 +78,19 @@ Mutatio does the same job **without the internet**, in one simple window.
 
 | Category | Reads | Writes |
 |---|---|---|
-| **Images** | PNG, JPG/JPEG, WebP, GIF (animated too), BMP, TIFF, ICO, AVIF, **HEIC/HEIF** (iPhone photos), TGA, PSD, DDS… | WebP, PNG, JPG, AVIF, GIF, BMP, TIFF, ICO, PDF |
-| **Audio** | MP3, WAV, FLAC, OGG, Opus, M4A, AAC, WMA, AIFF, AC3, AMR… | MP3, M4A, FLAC, WAV, OGG, Opus, AIFF |
-| **Video** | MP4, MOV, MKV, AVI, WebM, WMV, FLV, MPG, 3GP, TS… | MP4, WebM, MKV, MOV, AVI, animated GIF, or just the sound (MP3, M4A, WAV, FLAC) |
-| **Documents** | Markdown, TXT, HTML, DOCX, ODT, EPUB, RTF, LaTeX, RST, Org, Jupyter | DOCX, **PDF**, ODT, HTML, MD, TXT, EPUB, RTF, LaTeX, RST |
-| **PDF** | PDF | PNG, JPG, WebP (one image per page), TXT |
-| **Data** | CSV, TSV, JSON | JSON, CSV, TSV |
-| **Archives** | ZIP, TAR, TAR.GZ, TAR.BZ2, TAR.XZ | ZIP, TAR.GZ, TAR.XZ, TAR |
-| **Subtitles** | SRT, VTT, ASS | SRT, VTT, ASS |
+| **Images** | PNG, JPG/JPEG, WebP, GIF (animated too), BMP, TIFF, ICO, AVIF, **HEIC/HEIF** (iPhone photos), **SVG**, **camera RAW** (DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF…), JPEG 2000, ICNS, TGA, QOI, PSD, DDS, PCX… | WebP, PNG, JPG, AVIF, HEIC, GIF, BMP, TIFF, ICO, ICNS, JPEG 2000, TGA, QOI, PDF |
+| **Audio** | MP3, WAV, FLAC, OGG, Opus, M4A, AAC, WMA, AIFF, AC3, AMR, WavPack, APE, DSF, TTA, M4B… | MP3, M4A, AAC, FLAC, WAV, OGG, Opus, AIFF, WMA, AC3, WavPack, CAF (Apple Lossless), M4R (iPhone ringtone), MP2 |
+| **Video** | MP4, MOV, MKV, AVI, WebM, WMV, FLV, MPG, 3GP, TS, M2TS, VOB, MXF, RMVB… | MP4, WebM, MKV, MOV, AVI, M4V, WMV, FLV, MPG, TS, 3GP, OGV, animated GIF/WebP, just the sound (MP3, M4A, AAC, OGG, Opus, WAV, FLAC), a still frame (JPG, PNG), the subtitles (SRT) |
+| **Documents** | Markdown, TXT, HTML, DOCX, ODT, EPUB, RTF, LaTeX, RST, Org, Jupyter, FB2, OPML, Typst, DocBook, MediaWiki, Textile… | DOCX, **PDF**, ODT, HTML, MD, TXT, EPUB, RTF, **PowerPoint (PPTX)**, LaTeX, RST, AsciiDoc, Org, Typst, FB2, Jupyter, MediaWiki, DocBook |
+| **PDF** | PDF | **DOCX (editable)**, ODT, RTF, HTML, MD, TXT, EPUB, PNG, JPG, WebP, TIFF, SVG (one image per page) |
+| **Data** | CSV, TSV, JSON, JSON Lines, **Excel (XLSX)**, **LibreOffice Calc (ODS)**, XML, YAML, TOML | XLSX, ODS, CSV, TSV, JSON, JSON Lines, XML, YAML, TOML, HTML table, Markdown table |
+| **Archives** | ZIP, **7Z**, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, single GZ/BZ2/XZ files | ZIP, 7Z, TAR.GZ, TAR.XZ, TAR.BZ2, TAR |
+| **Subtitles** | SRT, VTT, ASS, SSA, SUB, SMI, LRC | SRT, VTT, ASS, TTML, LRC, plain text |
+| **Fonts** | TTF, OTF, WOFF, WOFF2 | WOFF2, WOFF, TTF, OTF |
 
-Popular conversions: **HEIC to JPG**, **MOV to MP4**, **video to GIF**, **MP4 to MP3**,
-**PNG to WebP**, **Word to PDF**, **PDF to JPG**, **FLAC to MP3**, **images to PDF**, **SRT to VTT**.
+Popular conversions: **HEIC to JPG**, **PDF to Word**, **MOV to MP4**, **video to GIF**, **MP4 to MP3**,
+**PNG to WebP**, **Word to PDF**, **PDF to JPG**, **CSV to Excel**, **RAW to JPG**, **SVG to PNG**,
+**FLAC to MP3**, **images to PDF**, **SRT to VTT**, **TTF to WOFF2**.
 
 ## Install
 
@@ -101,7 +111,7 @@ system warns you the first time:
 - **macOS** — *"Mutatio cannot be opened"*: open **System Settings → Privacy & Security**,
   scroll down and click **Open Anyway** (only once).
 
-The Windows installer is about 240 MB because the conversion engines are included,
+The Windows installer is large (a few hundred MB) because every conversion engine is included,
 so it may take a few seconds before its window appears.
 
 **Uninstall** — Windows: *Settings → Apps → Mutatio → Uninstall* (you choose whether to keep
@@ -116,15 +126,24 @@ Requires **Python 3.10+**.
 git clone https://github.com/MortalHammer92/Mutatio.git
 cd Mutatio
 python -m pip install -r requirements-dev.txt
-# conversion engines (FFmpeg, Pandoc, Typst) into ./outils
-powershell -File scripts/telecharger_outils.ps1    # Windows
-bash scripts/telecharger_outils.sh                 # macOS / Linux
+# conversion engines (FFmpeg, Pandoc, Typst) into ./tools
+powershell -File scripts/download_tools.ps1    # Windows
+bash scripts/download_tools.sh                 # macOS / Linux
 python main.py
 ```
 
-Run the tests: `python -m pytest` (real conversions on real files, 70+ tests).
+Run the tests: `python -m pytest` (real conversions on real files, 130+ tests).
 
 The interface also opens in a plain browser (`mutatio/web/index.html`) with demo files.
+
+### Online version
+
+The site in `docs/` is the app itself: the same interface and the same Python engine, run in the
+browser by [Pyodide](https://pyodide.org), with [ffmpeg.wasm](https://ffmpegwasm.netlify.app),
+[pandoc.wasm](https://github.com/pandoc/pandoc-wasm), [typst.ts](https://github.com/Myriad-Dreamin/typst.ts),
+[PDF.js](https://mozilla.github.io/pdf.js/), [MuPDF](https://mupdf.com) and [7z-wasm](https://github.com/use-strict/7z-wasm)
+loaded on demand. Every conversion works online except camera RAW photos (desktop app only). Rebuild it after changing the app: `python scripts/build_website.py`
+(a test fails if you forget).
 
 ### Build the installers
 
@@ -134,7 +153,7 @@ The interface also opens in a plain browser (`mutatio/web/index.html`) with demo
   git tag v1.0.0 && git push origin v1.0.0
   ```
 - **Locally** — `scripts\build_windows.bat` on Windows, `bash scripts/build_unix.sh` on macOS/Linux.
-  First publication on GitHub: `scripts\publier_github.bat`.
+  First publication on GitHub: `scripts\publish_github.bat`.
 
 ## How it works
 
@@ -146,8 +165,13 @@ It relies on proven open-source engines, all running locally:
 | [Pillow](https://python-pillow.org) + [pillow-heif](https://github.com/bigcat88/pillow_heif) | images, HEIC photos, icons |
 | [FFmpeg](https://ffmpeg.org) | audio, video, GIF, subtitles |
 | [Pandoc](https://pandoc.org) + [Typst](https://typst.app) | documents, and documents to PDF |
-| [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) | reading PDF files |
-| Python standard library | CSV/JSON, ZIP/TAR archives |
+| [rawpy](https://github.com/letmaik/rawpy) (LibRaw) | camera RAW photos |
+| [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) | reading and rendering PDF files |
+| [pdf2docx](https://github.com/ArtifexSoftware/pdf2docx) + [PyMuPDF](https://pymupdf.readthedocs.io) | PDF to editable Word, PDF/SVG rendering |
+| [openpyxl](https://openpyxl.readthedocs.io), [odfpy](https://github.com/eea/odfpy), [PyYAML](https://pyyaml.org) | Excel, LibreOffice Calc and YAML files |
+| [py7zr](https://github.com/miurahr/py7zr) | 7z archives |
+| [fontTools](https://github.com/fonttools/fonttools) + [Brotli](https://github.com/google/brotli) | fonts (TTF, OTF, WOFF, WOFF2) |
+| Python standard library | CSV/JSON/XML/TOML, ZIP/TAR archives |
 
 ## Project structure
 
@@ -156,20 +180,25 @@ main.py                    opens the window, receives dropped files
 mutatio/
   __init__.py              app name and version
   formats.py               what can be read, written, and where results go
-  moteur.py                the conversions themselves
+  engine.py                the conversions themselves
   api.py                   bridge between the interface and the engine (background queue)
-  dossiers.py              Downloads/Mutatio/… folders, recreated when needed
-  installation.py          Windows install/uninstall (shortcuts, Settings › Apps)
-  langues.py               translations of messages and folder names
-  web/                     interface (HTML/CSS/JS, dark & light themes, langues.js)
-installeur/                Windows installer window and Linux install script
+  folders.py               Downloads/Mutatio/… folders, recreated when needed
+  tools.py                 finds and runs FFmpeg, Pandoc and Typst
+  install.py               Windows install/uninstall (shortcuts, Settings › Apps)
+  i18n.py                  translations of messages and folder names
+  web/                     interface (HTML/CSS/JS, dark & light themes, translations.js)
+  web_bridge.py            lets the online version run this same engine in the browser
+installer/                 Windows installer window and Linux install script
+website/                   online-only parts: browser engines (FFmpeg, Pandoc, Typst, PDF.js, MuPDF, 7-Zip), banner
+docs/                      the online version, built by scripts/build_website.py (GitHub Pages)
 tests/                     pytest suite: real conversions, API, translations, installer
 scripts/                   engine downloads, builds, publishing
 .github/workflows/         tests on 3 systems + release builds
 ```
 
-The code is written in French (variables and comments); the interface is translated into
-5 languages. `tests/test_langues.py` reports any sentence missing a translation.
+The code is written in English; the interface is translated into 5 languages
+(English, French, Spanish, German, Italian). `tests/test_translations.py` reports any sentence
+missing a translation.
 
 ## FAQ
 
@@ -181,7 +210,13 @@ computer and never sent anywhere.
 **Can it convert iPhone photos (HEIC) to JPG?** Yes, and to WebP, PNG, AVIF or PDF.
 
 **Can it convert Word to PDF without Microsoft Office?** Yes: DOCX, ODT, Markdown, HTML and
-other documents can be converted to PDF.
+other documents can be converted to PDF. For Word, ODT and RTF files, if Microsoft Word or the free
+[LibreOffice](https://www.libreoffice.org) is installed, Mutatio uses it so the PDF looks exactly like
+the document (colours, fonts, page breaks); without them, the layout is simplified.
+
+**Can it convert a PDF to an editable Word document?** Yes. Text, tables and pictures are rebuilt
+into a DOCX you can edit (or ODT, RTF, HTML, Markdown, EPUB). Scanned PDFs are pictures of pages,
+so their text cannot be extracted.
 
 **Is there a file size limit?** No. The only limit is your disk space.
 
@@ -193,5 +228,5 @@ The *Settings* panel shows the exact path.
 ## License
 
 [GPL-3.0](LICENSE) — made by **Louis** ([@MortalHammer92](https://github.com/MortalHammer92)).
-Mutatio bundles FFmpeg (GPL), Pandoc (GPL) and Typst (Apache-2.0); their licences are shipped
-with the app.
+Mutatio bundles FFmpeg (GPL), Pandoc (GPL), Typst (Apache-2.0) and PyMuPDF (AGPL-3.0, used by the
+PDF to Word conversion); their licences are shipped with the app.

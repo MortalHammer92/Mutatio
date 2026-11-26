@@ -1,6 +1,6 @@
-"""Mutatio : conversion de fichiers 100 % hors ligne."""
+"""Mutatio: 100% offline file conversion."""
 
-# Nom de l'application : change-le ici et partout il suivra
-# (dossier dans Téléchargements, titre de la fenêtre, installeur).
-NOM_APPLI = "Mutatio"
-VERSION = "1.0.0"
+# App name: change it here and everything follows
+# (folder in Downloads, window title, installer).
+APP_NAME = "Mutatio"
+VERSION = "1.1.0"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabrique l'appli sur macOS (.dmg) ou Linux (.tar.gz). Prérequis : Python 3.10+.
+# Builds the app on macOS (.dmg) or Linux (.tar.gz). Requires Python 3.10+.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 source .venv/bin/activate
 python -m pip install --upgrade pip >/dev/null
 python -m pip install -r requirements-dev.txt
-[ -x outils/typst ] || bash scripts/telecharger_outils.sh
+[ -x tools/typst ] || bash scripts/download_tools.sh
 python -m pytest -q
-python scripts/construire.py
-echo "Terminé ! Regarde dans le dossier dist/"
+python scripts/build.py
+echo "Done! Look in the dist/ folder."

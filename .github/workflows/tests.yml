@@ -19,16 +19,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Moteurs (Windows)
+      - name: Engines (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./scripts/telecharger_outils.ps1
-      - name: Moteurs (macOS, Linux)
+        run: ./scripts/download_tools.ps1
+      - name: Engines (macOS, Linux)
         if: runner.os != 'Windows'
-        run: bash scripts/telecharger_outils.sh
-      - name: Dépendances
+        run: bash scripts/download_tools.sh
+      - name: Dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install Pillow pillow-heif pypdfium2 pytest
+          python -m pip install Pillow pillow-heif rawpy pypdfium2 pdf2docx "PyMuPDF>=1.24.3,<2" openpyxl odfpy PyYAML py7zr fonttools brotli python-docx pytest
       - name: Tests
         run: python -m pytest -q

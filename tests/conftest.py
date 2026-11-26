@@ -1,12 +1,12 @@
 import pytest
 
-from mutatio import langues
+from mutatio import i18n
 
 
 @pytest.fixture(autouse=True)
-def francais_par_defaut(monkeypatch):
-    """Les tests partent toujours du français, quelle que soit la langue de la machine."""
-    monkeypatch.setattr(langues, "langue_systeme", lambda: "fr")
-    langues.choisir("fr")
+def french_by_default(monkeypatch):
+    """Tests always start in French, whatever the machine's language."""
+    monkeypatch.setattr(i18n, "system_language", lambda: "fr")
+    i18n.choose("fr")
     yield
-    langues.choisir("fr")
+    i18n.choose("fr")

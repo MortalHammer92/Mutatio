@@ -1,7 +1,7 @@
-"""Le pont entre l'interface (JavaScript) et le moteur (Python).
+"""The bridge between the interface (JavaScript) and the engine (Python).
 
-Chaque méthode publique de `Api` est appelable depuis la page : `await pywebview.api.infos()`.
-Elles renvoient toujours des dictionnaires ou des listes simples (sérialisables en JSON).
+Every public method of `Api` can be called from the page: `await pywebview.api.info()`.
+They always return plain dictionaries or lists (JSON-serialisable).
 """
 
 from __future__ import annotations
@@ -14,284 +14,315 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import NOM_APPLI, VERSION, formats, outils
-from . import langues
-from .dossiers import SOUS_DOSSIERS, dossier_appli, dossier_reglages, dossier_sortie
-from .langues import _
-from .moteur import ErreurConversion, Options, assembler_pdf, convertir
+from . import APP_NAME, VERSION, formats, tools
+from . import i18n
+from .folders import SUBFOLDERS, app_folder, settings_folder, output_folder
+from .i18n import _
+from .engine import ConversionError, Options, combine_pdf, convert
 
-REGLAGES_PAR_DEFAUT = {"theme": "sombre", "langue": None, "qualite": 82, "largeur_max": 0, "retirer_meta": True,
-                       "ouvrir_auto": False,
-                       "cibles": {}}
+DEFAULT_SETTINGS = {"theme": "dark", "language": None, "text_size": 1, "quality": 82, "max_width": 0, "strip_metadata": True,
+                       "auto_open": False,
+                       "targets": {}}
 
 
-def _taille_lisible(octets: int) -> str:
-    for unite in ("o", "Ko", "Mo", "Go"):
-        if octets < 1024 or unite == "Go":
-            return f"{octets:.0f} {unite}" if unite == "o" else f"{octets:.1f} {unite}".replace(".", ",")
-        octets /= 1024
+# Settings saved by Mutatio 1.0.0 (French names) -> current names
+_OLD_SETTINGS_FILE = "reglages.json"
+_OLD_KEYS = {"theme": "theme", "langue": "language", "taille_texte": "text_size", "qualite": "quality",
+             "largeur_max": "max_width", "retirer_meta": "strip_metadata", "ouvrir_auto": "auto_open", "cibles": "targets"}
+_OLD_VALUES = {"sombre": "dark", "clair": "light", "donnees": "data", "soustitre": "subtitle", "police": "font"}
+
+
+def _upgrade_old_settings(old: dict) -> dict:
+    """Mutatio 1.0.0 stored its settings with French names: keep the user's choices."""
+    settings = {}
+    for key, value in old.items():
+        if key not in _OLD_KEYS:
+            continue
+        if isinstance(value, str):
+            value = _OLD_VALUES.get(value, value)
+        if isinstance(value, dict):
+            value = {_OLD_VALUES.get(k, k): v for k, v in value.items()}
+        settings[_OLD_KEYS[key]] = value
+    return settings
+
+
+def _readable_size(size: float) -> str:
+    """1234567 -> "1.2 MB" (French: "1,2 Mo")."""
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            text = f"{size:.0f} {_(unit)}" if unit == "B" else f"{size:.1f} {_(unit)}"
+            return text.replace(".", ",") if i18n.current() != "en" else text
+        size /= 1024
     return ""
 
 
 class Api:
-    def __init__(self, base: Path | None = None, dossier_config: Path | None = None):
-        self._base = base                    # dossier Téléchargements (remplaçable pour les tests)
-        self._config = dossier_config
-        self._fichiers: dict[str, dict] = {}
-        self._ordre: list[str] = []
-        self._verrou = threading.Lock()
-        self._travail: threading.Thread | None = None
-        self._fenetre = None                 # posé par main.py
-        self._derniers: list[Path] = []     # fichiers produits par la dernière conversion
-        self._ouvrir = _ouvrir               # remplaçable dans les tests
-        self._reglages = self.lire_reglages()
-        langues.choisir(self._reglages.get("langue"))
+    def __init__(self, base: Path | None = None, config_folder: Path | None = None):
+        self._base = base                    # Downloads folder (replaceable in tests)
+        self._config = config_folder
+        self._files: dict[str, dict] = {}
+        self._order: list[str] = []
+        self._lock = threading.Lock()
+        self._job: threading.Thread | None = None
+        self._window = None                 # set by main.py
+        self._latest: list[Path] = []     # files produced by the last conversion
+        self._open = _open               # replaceable in tests
+        self._settings = self.read_settings()
+        i18n.choose(self._settings.get("language"))
 
-    # ------------------------------------------------------------ informations
+    # ------------------------------------------------------------ information
 
-    def infos(self) -> dict:
+    def info(self) -> dict:
         return {
-            "nom": NOM_APPLI,
+            "name": APP_NAME,
             "version": VERSION,
-            "nb_formats": formats.nombre_de_formats(),
-            "familles": [
-                {"id": f, "libelle": formats.FAMILLES[f],
-                 "sorties": [{"id": s, "libelle": formats.libelle(s)} for s in formats.SORTIES[f]]}
-                for f in formats.SORTIES
+            "format_count": formats.format_count(),
+            "families": [
+                {"id": f, "label": formats.FAMILIES[f],
+                 "outputs": [{"id": s, "label": formats.label(s)} for s in formats.OUTPUTS[f]]}
+                for f in formats.OUTPUTS
             ],
-            "dossier": str(dossier_appli(self._base)),
-            "sous_dossiers": [langues.nom_dossier(d) for d in SOUS_DOSSIERS],
-            "langue": langues.courante(),
-            "langues": langues.LANGUES,
-            "moteurs": outils.moteurs_disponibles(),
-            "reglages": self._reglages,
+            "folder": str(app_folder(self._base)),
+            "subfolders": [i18n.folder_name(d) for d in SUBFOLDERS],
+            "language": i18n.current(),
+            "languages": i18n.LANGUAGES,
+            "engines": tools.available_engines(),
+            "settings": self._settings,
         }
 
-    # ------------------------------------------------------------ réglages
+    # ------------------------------------------------------------ settings
 
-    def _fichier_reglages(self) -> Path:
-        return (self._config or dossier_reglages()) / "reglages.json"
+    def _settings_file(self) -> Path:
+        return (self._config or settings_folder()) / "settings.json"
 
-    def lire_reglages(self) -> dict:
-        reglages = dict(REGLAGES_PAR_DEFAUT)
+    def read_settings(self) -> dict:
+        settings = dict(DEFAULT_SETTINGS)
+        file = self._settings_file()
         try:
-            reglages.update(json.loads(self._fichier_reglages().read_text(encoding="utf-8")))
+            if file.exists():
+                settings.update(json.loads(file.read_text(encoding="utf-8")))
+            elif (file.parent / _OLD_SETTINGS_FILE).exists():
+                old = json.loads((file.parent / _OLD_SETTINGS_FILE).read_text(encoding="utf-8"))
+                settings.update(_upgrade_old_settings(old))
         except (OSError, ValueError):
             pass
-        return reglages
+        return settings
 
-    def sauver_reglages(self, nouveaux: dict) -> dict:
-        self._reglages.update({k: v for k, v in (nouveaux or {}).items() if k in REGLAGES_PAR_DEFAUT})
-        chemin = self._fichier_reglages()
+    def save_settings(self, new: dict) -> dict:
+        self._settings.update({k: v for k, v in (new or {}).items() if k in DEFAULT_SETTINGS})
+        path = self._settings_file()
         try:
-            chemin.parent.mkdir(parents=True, exist_ok=True)
-            temporaire = chemin.with_suffix(".tmp")
-            temporaire.write_text(json.dumps(self._reglages, ensure_ascii=False, indent=2), encoding="utf-8")
-            os.replace(temporaire, chemin)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(self._settings, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(temporary, path)
         except OSError:
             pass
-        return self._reglages
+        return self._settings
 
-    # ------------------------------------------------------------ file d'attente
+    # ------------------------------------------------------------ queue
 
-    def choisir_langue(self, code: str) -> dict:
-        langues.choisir(code)
-        self.sauver_reglages({"langue": langues.courante()})
-        return self.infos()
+    def choose_language(self, code: str) -> dict:
+        i18n.choose(code)
+        self.save_settings({"language": i18n.current()})
+        return self.info()
 
     def _public(self, f: dict) -> dict:
-        public = {k: f[k] for k in ("id", "nom", "ext", "famille", "taille", "cible", "cibles", "statut",
-                                    "pct", "sortie", "erreur")}
-        public["dossier"] = langues.nom_dossier(f["dossier"]) if f["dossier"] else None
+        public = {k: f[k] for k in ("id", "name", "ext", "family", "size", "target", "targets", "status",
+                                    "pct", "output", "error")}
+        public["folder"] = i18n.folder_name(f["folder"]) if f["folder"] else None
         return public
 
-    def ajouter(self, chemins: list[str]) -> list[dict]:
-        ajoutes = []
-        with self._verrou:
-            deja = {f["chemin"] for f in self._fichiers.values() if f["statut"] != "termine"}
-            for chemin in chemins or []:
-                if not chemin:
+    def add(self, paths: list[str]) -> list[dict]:
+        added = []
+        with self._lock:
+            already = {f["path"] for f in self._files.values() if f["status"] != "done"}
+            for path in paths or []:
+                if not path:
                     continue
-                p = Path(chemin)
+                p = Path(path)
                 if p.is_dir():
-                    for enfant in sorted(p.rglob("*")):
-                        if enfant.is_file():
-                            ajoutes += self._ajouter_un(enfant, deja)
+                    for child in sorted(p.rglob("*")):
+                        if child.is_file():
+                            added += self._add_one(child, already)
                 elif p.is_file():
-                    ajoutes += self._ajouter_un(p, deja)
-        return [self._public(f) for f in ajoutes]
+                    added += self._add_one(p, already)
+        return [self._public(f) for f in added]
 
-    def _ajouter_un(self, p: Path, deja: set) -> list[dict]:
-        if str(p) in deja:
+    def _add_one(self, p: Path, already: set) -> list[dict]:
+        if str(p) in already:
             return []
-        famille = formats.famille_entree(p)
-        cibles = formats.sorties_possibles(p)
-        preferee = self._reglages.get("cibles", {}).get(famille or "")
-        cible = preferee if preferee in cibles else (cibles[0] if cibles else None)
+        family = formats.input_family(p)
+        targets = formats.possible_outputs(p)
+        preferred = self._settings.get("targets", {}).get(family or "")
+        target = preferred if preferred in targets else (targets[0] if targets else None)
         f = {
-            "id": uuid.uuid4().hex[:10], "chemin": str(p), "nom": p.name,
-            "ext": formats.extension(p).upper() or "?", "famille": famille,
-            "taille": _taille_lisible(p.stat().st_size), "cible": cible, "cibles": cibles,
-            "statut": "attente" if famille else "non_pris", "pct": 0, "sortie": None,
-            "dossier": formats.dossier_rangement(cible) if cible else None,
-            "erreur": None if famille else _("Format .{ext} pas encore pris en charge.", ext=formats.extension(p) or "?"),
+            "id": uuid.uuid4().hex[:10], "path": str(p), "name": p.name,
+            "ext": formats.extension(p).upper() or "?", "family": family,
+            "size": _readable_size(p.stat().st_size), "target": target, "targets": targets,
+            "status": "waiting" if family else "unsupported", "pct": 0, "output": None,
+            "folder": formats.storage_folder(target) if target else None,
+            "error": None if family else _(".{ext} files are not supported yet.", ext=formats.extension(p) or "?"),
         }
-        self._fichiers[f["id"]] = f
-        self._ordre.append(f["id"])
-        deja.add(str(p))
+        self._files[f["id"]] = f
+        self._order.append(f["id"])
+        already.add(str(p))
         return [f]
 
-    def choisir_fichiers(self) -> list[dict]:
-        if self._fenetre is None:
+    def choose_files(self) -> list[dict]:
+        if self._window is None:
             return []
         import webview
         mode = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
-        chemins = self._fenetre.create_file_dialog(mode, allow_multiple=True) or []
-        return self.ajouter(list(chemins))
+        paths = self._window.create_file_dialog(mode, allow_multiple=True) or []
+        return self.add(list(paths))
 
-    def definir_cible(self, famille: str, cible: str) -> list[dict]:
-        """Change le format de sortie de tous les fichiers en attente d'une même famille."""
-        with self._verrou:
-            for f in self._fichiers.values():
-                if f["famille"] == famille and f["statut"] in ("attente", "erreur") and cible in f["cibles"]:
-                    f.update(cible=cible, dossier=formats.dossier_rangement(cible), statut="attente",
-                             erreur=None)
-        cibles = dict(self._reglages.get("cibles", {}), **{famille: cible})
-        self.sauver_reglages({"cibles": cibles})
-        return self.etat()["fichiers"]
+    def set_target(self, family: str, target: str) -> list[dict]:
+        """Change the output format of every waiting file of the same family."""
+        with self._lock:
+            for f in self._files.values():
+                if f["family"] == family and f["status"] in ("waiting", "error") and target in f["targets"]:
+                    f.update(target=target, folder=formats.storage_folder(target), status="waiting",
+                             error=None)
+        targets = dict(self._settings.get("targets", {}), **{family: target})
+        self.save_settings({"targets": targets})
+        return self.state()["files"]
 
-    def definir_cible_tous(self, cible: str) -> list[dict]:
-        """Bouton « Tous » : chaque fichier en attente qui peut aller vers ce format y va."""
-        with self._verrou:
-            for f in self._fichiers.values():
-                if f["statut"] in ("attente", "erreur") and cible in f["cibles"]:
-                    f.update(cible=cible, dossier=formats.dossier_rangement(cible), statut="attente", erreur=None)
-        return self.etat()["fichiers"]
+    def set_target_all(self, target: str) -> list[dict]:
+        """"All" button: every waiting file that can go to this format does."""
+        with self._lock:
+            for f in self._files.values():
+                if f["status"] in ("waiting", "error") and target in f["targets"]:
+                    f.update(target=target, folder=formats.storage_folder(target), status="waiting", error=None)
+        return self.state()["files"]
 
-    def definir_cible_fichier(self, identifiant: str, cible: str) -> dict | None:
-        with self._verrou:
-            f = self._fichiers.get(identifiant)
-            if f and cible in f["cibles"] and f["statut"] != "en_cours":
-                f.update(cible=cible, dossier=formats.dossier_rangement(cible), statut="attente",
-                         erreur=None, pct=0, sortie=None)
+    def set_file_target(self, identifier: str, target: str) -> dict | None:
+        with self._lock:
+            f = self._files.get(identifier)
+            if f and target in f["targets"] and f["status"] != "in_progress":
+                f.update(target=target, folder=formats.storage_folder(target), status="waiting",
+                         error=None, pct=0, output=None)
             return self._public(f) if f else None
 
-    def retirer(self, identifiant: str) -> bool:
-        with self._verrou:
-            f = self._fichiers.get(identifiant)
-            if not f or f["statut"] == "en_cours":
+    def remove(self, identifier: str) -> bool:
+        with self._lock:
+            f = self._files.get(identifier)
+            if not f or f["status"] == "in_progress":
                 return False
-            del self._fichiers[identifiant]
-            self._ordre.remove(identifiant)
+            del self._files[identifier]
+            self._order.remove(identifier)
             return True
 
-    def vider(self) -> int:
-        with self._verrou:
-            garder = [i for i in self._ordre if self._fichiers[i]["statut"] == "en_cours"]
-            retires = len(self._ordre) - len(garder)
-            self._fichiers = {i: self._fichiers[i] for i in garder}
-            self._ordre = garder
-            return retires
+    def clear(self) -> int:
+        with self._lock:
+            keep = [i for i in self._order if self._files[i]["status"] == "in_progress"]
+            removed = len(self._order) - len(keep)
+            self._files = {i: self._files[i] for i in keep}
+            self._order = keep
+            return removed
 
-    def etat(self) -> dict:
-        with self._verrou:
-            fichiers = [self._public(self._fichiers[i]) for i in self._ordre]
-        return {"fichiers": fichiers, "occupe": bool(self._travail and self._travail.is_alive())}
+    def state(self) -> dict:
+        with self._lock:
+            files = [self._public(self._files[i]) for i in self._order]
+        return {"files": files, "busy": bool(self._job and self._job.is_alive())}
 
     # ------------------------------------------------------------ conversion
 
-    def convertir(self, options: dict | None = None) -> int:
+    def convert(self, options: dict | None = None) -> int:
         options = options or {}
-        self.sauver_reglages({k: options[k] for k in ("qualite", "largeur_max", "retirer_meta", "ouvrir_auto")
+        self.save_settings({k: options[k] for k in ("quality", "max_width", "strip_metadata", "auto_open")
                               if k in options})
-        opts = Options(qualite=int(self._reglages["qualite"]),
-                       largeur_max=int(self._reglages["largeur_max"]) or None,
-                       retirer_meta=bool(self._reglages["retirer_meta"]))
-        with self._verrou:
-            a_faire = [i for i in self._ordre if self._fichiers[i]["statut"] == "attente"]
-            if self._travail and self._travail.is_alive():
-                return len(a_faire)  # le travail en cours prendra aussi les nouveaux
-        self._derniers = []
-        self._travail = threading.Thread(target=self._boucle, args=(opts,), daemon=True)
-        self._travail.start()
-        return len(a_faire)
+        opts = Options(quality=int(self._settings["quality"]),
+                       max_width=int(self._settings["max_width"]) or None,
+                       strip_metadata=bool(self._settings["strip_metadata"]))
+        with self._lock:
+            for i in self._order:  # failed files are tried again (e.g. after closing the app that blocked them)
+                if self._files[i]["status"] == "error":
+                    self._files[i].update(status="waiting", error=None, pct=0)
+            to_do = [i for i in self._order if self._files[i]["status"] == "waiting"]
+            if self._job and self._job.is_alive():
+                return len(to_do)  # the running job will pick up the new ones too
+        self._latest = []
+        self._job = threading.Thread(target=self._loop, args=(opts,), daemon=True)
+        self._job.start()
+        return len(to_do)
 
-    def _boucle(self, opts: Options) -> None:
+    def _loop(self, opts: Options) -> None:
         while True:
-            with self._verrou:
-                prochain = next((self._fichiers[i] for i in self._ordre
-                                 if self._fichiers[i]["statut"] == "attente"), None)
-                if prochain is None:
+            with self._lock:
+                next_file = next((self._files[i] for i in self._order
+                                 if self._files[i]["status"] == "waiting"), None)
+                if next_file is None:
                     break
-                prochain.update(statut="en_cours", pct=0, erreur=None)
+                next_file.update(status="in_progress", pct=0, error=None)
 
-            def avancer(p: float, f=prochain):
+            def advance(p: float, f=next_file):
                 f["pct"] = round(p * 100)
 
             try:
-                sortie = convertir(prochain["chemin"], prochain["cible"], opts, self._base, avancer)
-                with self._verrou:
-                    prochain.update(statut="termine", pct=100, sortie=str(sortie))
-                    self._derniers.append(sortie)
-            except ErreurConversion as exc:
-                with self._verrou:
-                    prochain.update(statut="erreur", pct=0, erreur=str(exc))
-            except Exception as exc:  # filet de sécurité : jamais de plantage de l'appli
-                with self._verrou:
-                    prochain.update(statut="erreur", pct=0, erreur=_("Erreur inattendue : {erreur}", erreur=exc))
+                output = convert(next_file["path"], next_file["target"], opts, self._base, advance)
+                with self._lock:
+                    next_file.update(status="done", pct=100, output=str(output))
+                    self._latest.append(output)
+            except ConversionError as exc:
+                with self._lock:
+                    next_file.update(status="error", pct=0, error=str(exc))
+            except Exception as exc:  # safety net: the app never crashes
+                with self._lock:
+                    next_file.update(status="error", pct=0, error=_("Unexpected error: {error}", error=exc))
 
-        if self._derniers and self._reglages.get("ouvrir_auto"):
-            self.ouvrir_resultats()
+        if self._latest and self._settings.get("auto_open"):
+            self.open_results()
 
-    def dossier_resultats(self) -> Path | None:
-        """Le dossier où sont arrivés les derniers fichiers (le dossier de l'appli s'ils sont éparpillés)."""
-        if not self._derniers:
+    def results_folder(self) -> Path | None:
+        """Folder holding the latest files (the app folder if they are spread out)."""
+        if not self._latest:
             return None
-        parents = {Path(s).parent for s in self._derniers}
-        return parents.pop() if len(parents) == 1 else dossier_appli(self._base)
+        parents = {Path(s).parent for s in self._latest}
+        return parents.pop() if len(parents) == 1 else app_folder(self._base)
 
-    def ouvrir_resultats(self) -> bool:
-        dossier = self.dossier_resultats()
-        return bool(dossier) and self._ouvrir(dossier)
+    def open_results(self) -> bool:
+        folder = self.results_folder()
+        return bool(folder) and self._open(folder)
 
-    def assembler_pdf(self) -> dict:
-        """Toutes les images de la file (dans l'ordre) -> un seul PDF."""
-        with self._verrou:
-            images = [self._fichiers[i]["chemin"] for i in self._ordre
-                      if self._fichiers[i]["famille"] == "image"]
+    def combine_pdf(self) -> dict:
+        """Every image in the queue (in order) -> one PDF."""
+        with self._lock:
+            images = [self._files[i]["path"] for i in self._order
+                      if self._files[i]["family"] == "image"]
         try:
-            sortie = assembler_pdf(images, self._base)
-            return {"ok": True, "sortie": str(sortie)}
-        except ErreurConversion as exc:
-            return {"ok": False, "erreur": str(exc)}
+            output = combine_pdf(images, self._base)
+            return {"ok": True, "output": str(output)}
+        except ConversionError as exc:
+            return {"ok": False, "error": str(exc)}
         except Exception as exc:
-            return {"ok": False, "erreur": _("Assemblage impossible : {erreur}", erreur=exc)}
+            return {"ok": False, "error": _("Couldn't combine the images: {error}", error=exc)}
 
-    # ------------------------------------------------------------ explorateur
+    # ------------------------------------------------------------ file explorer
 
-    def ouvrir_dossier(self, sous_dossier: str | None = None) -> bool:
-        dossier = dossier_sortie(sous_dossier, self._base) if sous_dossier in SOUS_DOSSIERS \
-            else dossier_appli(self._base)
-        return _ouvrir(dossier)
+    def open_folder(self, subfolder: str | None = None) -> bool:
+        folder = output_folder(subfolder, self._base) if subfolder in SUBFOLDERS \
+            else app_folder(self._base)
+        return _open(folder)
 
-    def afficher_fichier(self, identifiant: str) -> bool:
-        f = self._fichiers.get(identifiant)
-        if not f or not f["sortie"] or not Path(f["sortie"]).exists():
+    def show_file(self, identifier: str) -> bool:
+        f = self._files.get(identifier)
+        if not f or not f["output"] or not Path(f["output"]).exists():
             return False
         if sys.platform == "win32":
-            subprocess.Popen(["explorer", "/select,", f["sortie"]])
+            subprocess.Popen(["explorer", "/select,", f["output"]])
             return True
-        return _ouvrir(Path(f["sortie"]).parent)
+        return _open(Path(f["output"]).parent)
 
 
-def _ouvrir(chemin: Path) -> bool:
+def _open(path: Path) -> bool:
     try:
         if sys.platform == "win32":
-            os.startfile(chemin)  # type: ignore[attr-defined]
+            os.startfile(path)  # type: ignore[attr-defined]
         elif sys.platform == "darwin":
-            subprocess.Popen(["open", str(chemin)])
+            subprocess.Popen(["open", str(path)])
         else:
-            subprocess.Popen(["xdg-open", str(chemin)])
+            subprocess.Popen(["xdg-open", str(path)])
         return True
     except OSError:
         return False

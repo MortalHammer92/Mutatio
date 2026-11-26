@@ -5,20 +5,24 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Fabrication (refaite par scripts/construire.py ou GitHub Actions)
+# Build output (recreated by scripts/build.py or GitHub Actions)
 build/
 dist/
 *.spec
 
-# Moteurs téléchargés par scripts/telecharger_outils (trop lourds pour Git)
+# Engines downloaded by scripts/download_tools (too heavy for Git)
+tools/
 outils/
 
-# Fichiers temporaires de conversion
+# Temporary conversion files
+*.partial
+*.new/
+*.old/
 *.partiel
 *.nouveau/
 *.ancien/
 
-# Systèmes et éditeurs
+# Operating systems and editors
 Thumbs.db
 desktop.ini
 .DS_Store
@@ -26,5 +30,5 @@ desktop.ini
 .idea/
 *.log
 
-# Script personnel d'envoi (reste sur ce PC)
-envoyer_sur_github.bat
+# Personal push script (stays on this PC)
+push_to_github.bat

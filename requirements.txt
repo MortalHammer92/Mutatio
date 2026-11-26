@@ -1,6 +1,21 @@
-# Windows : moteur Edge WebView2 · macOS : WebKit (Cocoa) · Linux : Qt WebEngine (embarqué)
+# Window: Edge WebView2 on Windows, WebKit (Cocoa) on macOS, Qt WebEngine (bundled) on Linux
 pywebview>=5.3; sys_platform != "linux"
 pywebview[qt]>=5.3; sys_platform == "linux"
+# Images: everyday formats, iPhone HEIC photos, camera RAW photos
 Pillow>=11.0
 pillow-heif>=0.18
+rawpy>=0.21
+# PDF: reading and rendering (pypdfium2), rebuilding editable Word files (pdf2docx + PyMuPDF), SVG
 pypdfium2>=4.30
+pdf2docx>=0.5.8
+# PyMuPDF 2 also installs an AI layout engine (onnxruntime): not needed here, and it would weigh down the app
+PyMuPDF>=1.24.3,<2
+# Data: Excel, LibreOffice Calc, YAML
+openpyxl>=3.1
+odfpy>=1.4
+PyYAML>=6.0
+# Archives: 7z
+py7zr>=0.21
+# Fonts: TTF, OTF, WOFF, WOFF2
+fonttools>=4.50
+brotli>=1.1
