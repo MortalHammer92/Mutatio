@@ -1,5 +1,5 @@
-# Line endings: Windows for Windows scripts, Unix for Mac/Linux scripts
-* text=auto
+# Line endings: Unix everywhere (so docs/ is byte-identical on every system), Windows for Windows scripts
+* text=auto eol=lf
 *.bat text eol=crlf
 *.ps1 text eol=crlf
 *.sh text eol=lf

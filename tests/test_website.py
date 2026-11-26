@@ -13,9 +13,19 @@ def load_builder():
     return module
 
 
+def _same(path: str, built: bytes) -> bool:
+    """Compares a docs/ file with what the builder makes, ignoring Windows line endings in text files."""
+    target = ROOT / "docs" / path
+    if not target.exists():
+        return False
+    on_disk = target.read_bytes()
+    if path.endswith(".png"):
+        return on_disk == built
+    return on_disk.replace(b"\r\n", b"\n") == built.replace(b"\r\n", b"\n")
+
+
 def test_docs_are_up_to_date():
-    stale = [path for path, content in load_builder().files().items()
-             if not (ROOT / "docs" / path).exists() or (ROOT / "docs" / path).read_bytes() != content]
+    stale = [path for path, content in load_builder().files().items() if not _same(path, content)]
     assert not stale, f"docs/ is out of date, run: python scripts/build_website.py ({stale})"
 
 
